@@ -33,7 +33,7 @@ directory are silently ignored:
 - in.json             — SRD Parser config input
 - out.json            - SRD Parser output (archived as out.<cycle>.json)
 - curation_notes.md   - optional cycle-specific manual curation note
-- Routes.*curation/edits*.json|md and vfp*_curation*.json|md
+- Routes.*curation/edits/srd-cf-NNN*.json|md and vfp*_curation*.json|md
                        - optional route patch reconstruction evidence
 - aip_*.json / enr44_points.json — optional AIP rebuild artifacts
 - runtime_rules.json and bundle fact/index files — optional RAD runtime artifacts
@@ -121,7 +121,7 @@ _OUT_CYCLE_RE = re.compile(r"^\d{4}(?:\.\d+)?$")
 _ARCHIVE_DIR_RE = re.compile(r"^vFPC (\d{4})$")
 _SCT_RE = re.compile(r"^UK_\d{4}_\d{2}\.sct$")
 _CURATION_AUDIT_RE = re.compile(
-    r"^(?:Routes\..*(?:curation|edits).*|vfp\d+_.*curation.*)\.(?:json|md)$",
+    r"^(?:Routes\..*(?:curation|edits|srd-cf-\d+).*|vfp\d+_.*curation.*)\.(?:json|md)$",
     re.IGNORECASE,
 )
 _SOURCE_PROVENANCE_RE = re.compile(

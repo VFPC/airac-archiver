@@ -75,6 +75,7 @@ _OPTIONAL_ALLOWED_FILES = [
     "Routes.confirmed_rad_denial_curation.20260608-071406.json",
     "Routes.vfp60_eg2444_curation.20260529-163336.md",
     "vfp60_eg2444_route_curation.json",
+    "Routes.srd-cf-020-eg2686-egpf-egss-max-fl145.20261127-125209.json",
 ]
 
 # Files that should be silently ignored (not on the allowlist).
@@ -336,6 +337,11 @@ class TestIsAllowed:
     def test_vfp_curation_json_allowed(self):
         allowed = set(_ALLOWED_FIXED) | {"UK_2026_02.sct"}
         assert _is_allowed(Path("vfp60_eg2444_route_curation.json"), allowed)
+
+    def test_srd_cf_audit_json_allowed(self):
+        allowed = set(_ALLOWED_FIXED) | {"UK_2026_02.sct"}
+        assert _is_allowed(Path("Routes.srd-cf-020-eg2686-egpf-egss-max-fl145.20261127-125209.json"), allowed)
+        assert not _is_allowed(Path("Routes.csv.pre-srd-cf-020-eg2686-egpf-egss-max-fl145.20261127-125209.bak"), allowed)
 
     def test_route_backup_not_allowed(self):
         allowed = set(_ALLOWED_FIXED) | {"UK_2026_02.sct"}
