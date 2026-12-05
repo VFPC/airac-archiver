@@ -93,6 +93,8 @@ The archiver copies only these cycle files into `airac-data`:
 | `airac_manifest.json`, `airac_manifest.md` | Optional source-folder receipt manifests |
 | `fetcher_log_*.txt` | Optional AIRAC fetcher run log |
 | `in.*.json`, `in.json.pre-*.bak` | Optional reviewed `in.json` patch/audit artifacts |
+| `ifpuv_probes_*.txt`, `ifpuv_probes_*.md` | Optional IFPUV probe flight plans and results for the cycle |
+| `discord_announcement*.md` | Optional text of the cycle's Discord announcement |
 
 When `hub_data_root` is configured, these Hub diagnostic artifacts are also archived from `{hub_data_root}\YYNN`:
 
@@ -100,6 +102,7 @@ When `hub_data_root` is configured, these Hub diagnostic artifacts are also arch
 |---|---|
 | `repro_manifest.json` | `repro_manifest.json` |
 | `bundle/*.json` | `bundle/*.json` |
+| `nats/*.json` | `nats/*.json` (NATS / UKSF sector sidecars the next cycle carries forward) |
 | `rad/*.json` | `rad/*.json` |
 | `routes/out.pre-*.json` | `routes/out.pre-*.json` |
 | `tmp/*.summary.json`, `tmp/*_summary.json` | `diagnostics/summaries/` summary files |
