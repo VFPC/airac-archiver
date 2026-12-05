@@ -39,6 +39,11 @@ directory are silently ignored:
 - runtime_rules.json and bundle fact/index files — optional RAD runtime artifacts
 - manifest.json      — optional runtime bundle manifest, archived as
                        runtime_bundle_manifest.json
+- ifpuv_probes_*.txt|md, discord_announcement*.md — optional cycle records
+
+From the Hub diagnostic directory (``hub_data_root``), ``nats/*.json`` (NATS
+and UKSF sector sidecars) is archived alongside ``rad/`` and ``bundle/`` so the
+next cycle can carry sectors forward on a machine without that Hub data.
 
 Only the required files are logged as warnings when absent; optional files are
 archived when present and ignored when absent.
@@ -138,9 +143,15 @@ _SOURCE_PROVENANCE_RE = re.compile(
     r")$",
     re.IGNORECASE,
 )
+# Cycle records a later operator needs to understand or repeat the release.
+_CYCLE_RECORD_RE = re.compile(
+    r"^(?:ifpuv_probes_.*\.(?:txt|md)|discord_announcement.*\.md)$",
+    re.IGNORECASE,
+)
 _DIAGNOSTIC_ARCHIVE_PATTERNS = (
     "repro_manifest.json",
     "bundle/*.json",
+    "nats/*.json",
     "rad/*.json",
     "routes/out.pre-*.json",
     "tmp/*.summary.json",
@@ -251,6 +262,7 @@ def _is_allowed(path: Path, allowed_names: set[str]) -> bool:
         path.name in allowed_names
         or bool(_CURATION_AUDIT_RE.match(path.name))
         or bool(_SOURCE_PROVENANCE_RE.match(path.name))
+        or bool(_CYCLE_RECORD_RE.match(path.name))
     )
 
 

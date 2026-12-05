@@ -76,6 +76,8 @@ _OPTIONAL_ALLOWED_FILES = [
     "Routes.vfp60_eg2444_curation.20260529-163336.md",
     "vfp60_eg2444_route_curation.json",
     "Routes.srd-cf-020-eg2686-egpf-egss-max-fl145.20261127-125209.json",
+    "ifpuv_probes_2612_residuals.txt",
+    "discord_announcement.md",
 ]
 
 # Files that should be silently ignored (not on the allowlist).
@@ -85,7 +87,7 @@ _NON_ALLOWED_FILES = [
     "audit_decisions.md",
     "What's changed.csv",
     "log_20260219_0900.txt",
-    "discord_announcement.md",
+    "discord_draft.txt",
     "RAD_notes.txt",
     "EG-AD-2.EGLL-en-GB.html",
     "full_trace_2602_initial.jsonl",
@@ -342,6 +344,12 @@ class TestIsAllowed:
         allowed = set(_ALLOWED_FIXED) | {"UK_2026_02.sct"}
         assert _is_allowed(Path("Routes.srd-cf-020-eg2686-egpf-egss-max-fl145.20261127-125209.json"), allowed)
         assert not _is_allowed(Path("Routes.csv.pre-srd-cf-020-eg2686-egpf-egss-max-fl145.20261127-125209.bak"), allowed)
+
+    def test_cycle_records_allowed(self):
+        allowed = set(_ALLOWED_FIXED) | {"UK_2026_02.sct"}
+        assert _is_allowed(Path("ifpuv_probes_2612_residuals.txt"), allowed)
+        assert _is_allowed(Path("discord_announcement.md"), allowed)
+        assert not _is_allowed(Path("discord_draft.txt"), allowed)
 
     def test_route_backup_not_allowed(self):
         allowed = set(_ALLOWED_FIXED) | {"UK_2026_02.sct"}
@@ -735,9 +743,11 @@ class TestArchiveCycle:
         cycle_dir = _make_cycle_dir(tmp_path, _ALLOWED_FILES)
         diagnostic_dir = tmp_path / "hub" / "data" / "local" / "2602"
         (diagnostic_dir / "bundle").mkdir(parents=True)
+        (diagnostic_dir / "nats").mkdir()
         (diagnostic_dir / "rad").mkdir()
         (diagnostic_dir / "routes").mkdir()
         (diagnostic_dir / "tmp").mkdir()
+        (diagnostic_dir / "nats" / "nats_sectors.json").write_text('{"nats": true}', encoding="utf-8")
         (diagnostic_dir / "repro_manifest.json").write_text('{"repro": true}', encoding="utf-8")
         (diagnostic_dir / "bundle" / "runtime_rules.json").write_text('{"bundle": true}', encoding="utf-8")
         (diagnostic_dir / "rad" / "runtime_rules.json").write_text('{"rad": true}', encoding="utf-8")
@@ -759,6 +769,7 @@ class TestArchiveCycle:
         subdir = manifest_path.parent
         names = {p.relative_to(subdir).as_posix() for p in copied}
         assert "repro_manifest.json" in names
+        assert "nats/nats_sectors.json" in names
         assert "bundle/runtime_rules.json" in names
         assert "rad/runtime_rules.json" in names
         assert "routes/out.pre-curation.json" in names
