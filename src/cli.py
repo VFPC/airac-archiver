@@ -31,7 +31,13 @@ from pathlib import Path
 import click
 
 from src.airac import AiracCycle, current_cycle, cycle_for_date
-from src.archiver import ArchiverError, _collect_files, archive_cycle, slim_candidates
+from src.archiver import (
+    ArchiverError,
+    _archive_remarks,
+    _collect_files,
+    archive_cycle,
+    slim_candidates,
+)
 from src.config import ConfigError, load
 
 _IDENT_RE = re.compile(r"^\d{4}$")
@@ -120,12 +126,17 @@ def archive(cycle: str | None) -> None:
         _, warnings = _collect_files(cycle_dir, target)
     except ArchiverError as exc:
         _abort(str(exc))
+    other_warnings, notes = _archive_remarks(cycle_dir, target, diagnostic_dir)
 
-    if warnings:
-        click.secho("  WARNING — expected files not found:", fg="yellow", err=True)
+    if warnings or other_warnings:
+        click.secho("  WARNING — the archive will be incomplete:", fg="yellow", err=True)
         for name in warnings:
             click.secho(f"    MISSING: {name}", fg="yellow", err=True)
+        for text in other_warnings:
+            click.secho(f"    {text.replace('`', '')}", fg="yellow", err=True)
         click.secho("  Proceeding with incomplete archive.\n", fg="yellow", err=True)
+    for text in notes:
+        click.echo(f"  Note: {text.replace('`', '')}")
 
     click.echo("  Collecting files, writing manifest, copying, staging...", nl=False)
     try:
