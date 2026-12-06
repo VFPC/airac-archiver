@@ -53,9 +53,9 @@ hub_data_root:  C:\Users\you\Documents\GitHub\vFPC-Hub\data\local
 
 | Key | Description |
 |---|---|
-| `workspace_base` | Directory containing per-cycle working directories such as `vFPC 2603\` |
+| `workspace_base` | Directory containing per-cycle working directories such as `vFPC 2603\`. Must be the same folder as `VFPC_CYCLES_ROOT` (see `vFPC-Hub/Documentation/test_data_layout.md`); the Hub pre-flight checks this |
 | `archive_repo` | Path to your local clone of the `airac-data` repository |
-| `hub_data_root` | Optional path to `vFPC-Hub\data\local`; when set, selected `{cycle}` RAD/runtime/diagnostic artifacts are archived under preserved subdirectories |
+| `hub_data_root` | Path to `vFPC-Hub\data\local`. Needed for a release archive (cycle template Step 15): without it `rad/`, `bundle/` and `nats/` are not archived, and the manifest says so under Warnings. Leave it out only to re-archive an old cycle's SRD files |
 
 ---
 
@@ -67,9 +67,11 @@ The archiver copies only these cycle files into `airac-data`:
 |---|---|
 | `Routes.csv` | SRD route data |
 | `Notes.csv` | SRD notes data |
-| `UK_{YYYY}_{NN}.sct` | VATSIM UK sector file for the cycle |
+| `UK_{YYYY}_{NN}.sct` | VATSIM UK sector file for the cycle. If VATSIM-UK published none and the folder holds exactly one earlier `UK_*.sct` (carried forward), that file is archived under its own name and `manifest.md` records it under Notes, not as a warning |
 | `in.json` | Supplementary parser input |
-| `out.json` | Parser output, archived as `out.{cycle}.json` using the embedded parser `cycle` value |
+| `out.json` | The promoted parser output (cycle template Step 11 copies the accepted `out.<cycle>_rc<n>.json` to `out.json`), archived as `out.{cycle}.json` using the embedded parser `cycle` value. The `_rc<n>` candidates themselves are not archived |
+| `enr44_points.json` | ENR 4.4 points the parser and the bundle read (regenerated each cycle) |
+| `egpx_boundary.json` | EGPX boundary geometry the parser reads (copied from AIP-Parser each cycle) |
 | `curation_notes.md` | Optional manual curation note for cycle-specific row removals or other interventions |
 | `Routes.*curation*.json`, `Routes.*edits*.json`, `Routes.*curation*.md` | Optional route curation audit files used to reconstruct SRD route patches |
 | `vfp*_curation*.json`, `vfp*_curation*.md` | Optional issue-specific route curation audit files |
@@ -78,7 +80,6 @@ The archiver copies only these cycle files into `airac-data`:
 | `aip_navaids.json` | Optional AIP navaid artifact |
 | `aip_restricted_areas.json` | Optional AIP restricted-area artifact |
 | `aip_segments.json` | Optional AIP route-segment artifact |
-| `enr44_points.json` | Optional ENR 4.4 point artifact used for fix reconstruction |
 | `runtime_rules.json` | Optional compiled RAD runtime rules |
 | `selection_indexes.json` | Optional compiled RAD selection indexes |
 | `route_network_facts.json` | Optional route-network fact artifact |
@@ -110,7 +111,7 @@ When `hub_data_root` is configured, these Hub diagnostic artifacts are also arch
 
 Everything else in the working directory and Hub diagnostic directory is ignored. Optional files are archived when present and ignored when absent.
 
-Expected files that are missing are recorded as warnings in `manifest.md`, but the archiver can still proceed as long as the directory looks like the correct cycle directory.
+The expected files are `Routes.csv`, `Notes.csv`, `in.json`, `out.json`, `enr44_points.json`, `egpx_boundary.json` and the sector file. Missing ones are recorded as warnings in `manifest.md`, as is a missing or unconfigured Hub data folder, but the archiver can still proceed as long as the directory looks like the correct cycle directory.
 
 ---
 
@@ -136,12 +137,13 @@ The `--cycle` argument is a four-digit AIRAC ident: two-digit year followed by t
 
 1. Validates that the target cycle directory exists.
 2. Collects only the allowlisted files for that cycle.
-3. Copies source-folder files as flat files into `{archive_repo}\vFPC YYNN\`.
-4. If `hub_data_root` is configured, copies selected Hub diagnostic files into preserved subdirectories under `{archive_repo}\vFPC YYNN\`.
-5. Renames `out.json` to `out.{cycle}.json` using the `cycle` value inside `out.json`.
-6. Renames the root-level runtime bundle `manifest.json` to `runtime_bundle_manifest.json` when present.
-7. Writes `manifest.md` with cycle metadata, warnings, and SHA256 checksums.
-8. Runs `git add` in the `airac-data` repo so the archive is staged for review.
+3. **Deletes the existing `{archive_repo}\vFPC YYNN\` folder** (keeping only its `out.*.json` files) and rebuilds it. Re-archive only from a complete working folder with `hub_data_root` set, and check `git status` for deletions before committing.
+4. Copies source-folder files as flat files into `{archive_repo}\vFPC YYNN\`.
+5. If `hub_data_root` is configured, copies selected Hub diagnostic files into preserved subdirectories under `{archive_repo}\vFPC YYNN\`.
+6. Renames `out.json` to `out.{cycle}.json` using the `cycle` value inside `out.json`.
+7. Renames the root-level runtime bundle `manifest.json` to `runtime_bundle_manifest.json` when present.
+8. Writes `manifest.md` with cycle metadata, warnings, notes (such as a carried-forward sector file) and SHA256 checksums.
+9. Runs `git add` in the `airac-data` repo so the archive is staged for review.
 
 After the tool completes, review the staged changes in the `airac-data` repository and commit when satisfied:
 
@@ -156,14 +158,7 @@ git push
 
 ## Dot releases for out.json
 
-The archive keeps multiple published parser outputs for the **same AIRAC cycle** when dot releases are moved to production.
-
-Examples:
-
-- `out.2605.6.json` = parser output whose embedded `cycle` is `2605.6`
-- `out.2605.9.json` = later published parser output whose embedded `cycle` is `2605.9`
-
-These are not separate AIRAC cycles. They are parser dot releases for the same cycle, and the archive can jump from one dot release to a later one because not every parser run is promoted to production.
+The archived file is named from its embedded `cycle` field: `out.2612.json` for a first upload, `out.2612.1.json` for a re-upload of a live cycle. Which label to use is set by the vFPC-Hub release runbook (`Documentation/out_json_release_runbook.md`, "Cycle versioning"). Pre-upload rebuilds are `out.<cycle>_rc<n>.json` and are not archived; make sure `out.json` is the uploaded file when you archive. Older cycles (2603-2605, 2610) have dot names from the earlier practice, for example `out.2605.6.json` and `out.2605.9.json`.
 
 When the same cycle is archived again:
 

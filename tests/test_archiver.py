@@ -17,6 +17,8 @@ from src.archiver import (
     _archive_dir_name,
     _collect_files,
     _copy_files,
+    _archive_remarks,
+    _carried_forward_sct,
     _create_manifest,
     _existing_out_versions,
     _git_stage,
@@ -43,6 +45,8 @@ _ALLOWED_FILES = [
     "Notes.csv",
     "in.json",
     "out.json",
+    "enr44_points.json",
+    "egpx_boundary.json",
     "UK_2026_02.sct",
 ]
 
@@ -53,7 +57,6 @@ _OPTIONAL_ALLOWED_FILES = [
     "aip_navaids.json",
     "aip_restricted_areas.json",
     "aip_segments.json",
-    "enr44_points.json",
     "runtime_rules.json",
     "selection_indexes.json",
     "route_network_facts.json",
@@ -454,6 +457,59 @@ class TestCollectFiles:
         assert len(files) == 3
         assert len(warnings) > 0
 
+    def test_warns_on_missing_sidecars(self, tmp_path):
+        present = [f for f in _ALLOWED_FILES if f not in ("enr44_points.json", "egpx_boundary.json")]
+        cycle_dir = _make_cycle_dir(tmp_path, present)
+        _, warnings = _collect_files(cycle_dir, CYCLE_2602)
+        assert warnings == ["enr44_points.json", "egpx_boundary.json"]
+
+    def test_carried_forward_sct_is_collected_without_warning(self, tmp_path):
+        present = [f for f in _ALLOWED_FILES if f != "UK_2026_02.sct"] + ["UK_2026_01.sct"]
+        cycle_dir = _make_cycle_dir(tmp_path, present)
+        files, warnings = _collect_files(cycle_dir, CYCLE_2602)
+        assert "UK_2026_01.sct" in {p.name for p in files}
+        assert warnings == []
+
+    def test_two_other_sct_files_are_not_guessed(self, tmp_path):
+        present = [f for f in _ALLOWED_FILES if f != "UK_2026_02.sct"] + ["UK_2026_01.sct", "UK_2025_13.sct"]
+        cycle_dir = _make_cycle_dir(tmp_path, present)
+        files, warnings = _collect_files(cycle_dir, CYCLE_2602)
+        assert not any(p.suffix == ".sct" for p in files)
+        assert warnings == ["UK_2026_02.sct"]
+
+    def test_own_sct_wins_over_an_older_one(self, tmp_path):
+        cycle_dir = _make_cycle_dir(tmp_path, _ALLOWED_FILES + ["UK_2026_01.sct"])
+        files, warnings = _collect_files(cycle_dir, CYCLE_2602)
+        sct_names = {p.name for p in files if p.suffix == ".sct"}
+        assert sct_names == {"UK_2026_02.sct"}
+        assert warnings == []
+
+
+class TestArchiveRemarks:
+    def test_carried_forward_sct_is_a_note(self, tmp_path):
+        present = [f for f in _ALLOWED_FILES if f != "UK_2026_02.sct"] + ["UK_2026_01.sct"]
+        cycle_dir = _make_cycle_dir(tmp_path, present)
+        hub = tmp_path / "hub"
+        hub.mkdir()
+        other_warnings, notes = _archive_remarks(cycle_dir, CYCLE_2602, hub)
+        assert other_warnings == []
+        assert len(notes) == 1
+        assert "UK_2026_01.sct" in notes[0] and "carried forward" in notes[0]
+        assert _carried_forward_sct(cycle_dir, CYCLE_2602) == cycle_dir / "UK_2026_01.sct"
+
+    def test_missing_hub_data_root_is_a_warning(self, tmp_path):
+        cycle_dir = _make_cycle_dir(tmp_path, _ALLOWED_FILES)
+        other_warnings, notes = _archive_remarks(cycle_dir, CYCLE_2602, None)
+        assert len(other_warnings) == 1
+        assert "hub_data_root" in other_warnings[0]
+        assert notes == []
+
+    def test_absent_hub_data_folder_is_a_warning(self, tmp_path):
+        cycle_dir = _make_cycle_dir(tmp_path, _ALLOWED_FILES)
+        other_warnings, _ = _archive_remarks(cycle_dir, CYCLE_2602, tmp_path / "no-such-folder")
+        assert len(other_warnings) == 1
+        assert "not found" in other_warnings[0]
+
 
 # ---------------------------------------------------------------------------
 # slim retention policy
@@ -694,6 +750,16 @@ class TestArchiveCycle:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value.returncode = 0
             return archive_cycle(CYCLE_2602, cycle_dir, archive_repo)
+
+    def test_carried_forward_sct_archived_and_noted_in_manifest(self, tmp_path):
+        present = [f for f in _ALLOWED_FILES if f != "UK_2026_02.sct"] + ["UK_2026_01.sct"]
+        copied, manifest_path = self._run(tmp_path, present)
+        assert "UK_2026_01.sct" in {p.name for p in copied}
+        text = manifest_path.read_text(encoding="utf-8")
+        assert "## Notes" in text
+        assert "`UK_2026_01.sct` carried forward" in text
+        assert "MISSING" not in text
+        assert "hub_data_root" in text
 
     def test_returns_copied_paths_and_manifest(self, tmp_path):
         copied, manifest_path = self._run(tmp_path)

@@ -29,13 +29,15 @@ directory are silently ignored:
 
 - Routes.csv          — SRD route data (hard to re-obtain)
 - Notes.csv           — SRD notes data (hard to re-obtain)
-- UK_{YYYY}_{NN}.sct  — VATSIM UK sector file (hard to re-obtain)
+- UK_{YYYY}_{NN}.sct  — VATSIM UK sector file (hard to re-obtain); a single
+                       earlier sector file carried forward is accepted instead
 - in.json             — SRD Parser config input
 - out.json            - SRD Parser output (archived as out.<cycle>.json)
+- enr44_points.json / egpx_boundary.json — parser sidecars (expected)
 - curation_notes.md   - optional cycle-specific manual curation note
 - Routes.*curation/edits/srd-cf-NNN*.json|md and vfp*_curation*.json|md
                        - optional route patch reconstruction evidence
-- aip_*.json / enr44_points.json — optional AIP rebuild artifacts
+- aip_*.json          — optional AIP rebuild artifacts
 - runtime_rules.json and bundle fact/index files — optional RAD runtime artifacts
 - manifest.json      — optional runtime bundle manifest, archived as
                        runtime_bundle_manifest.json
@@ -92,6 +94,7 @@ _ALLOWED_FIXED = [
     "aip_restricted_areas.json",
     "aip_segments.json",
     "enr44_points.json",
+    "egpx_boundary.json",
     "runtime_rules.json",
     "selection_indexes.json",
     "route_network_facts.json",
@@ -114,6 +117,8 @@ _EXPECTED_FIXED = [
     "Notes.csv",
     "in.json",
     "out.json",
+    "enr44_points.json",
+    "egpx_boundary.json",
 ]
 
 # Minimum number of expected files that must be present before archiving proceeds.
@@ -202,6 +207,19 @@ def _sct_basename(cycle: AiracCycle) -> str:
     return f"UK_{cycle.year}_{cycle.number:02d}.sct"
 
 
+def _carried_forward_sct(cycle_dir: Path, cycle: AiracCycle) -> Path | None:
+    """Return the sector file carried forward from an earlier cycle, if that is what the folder holds.
+
+    When VATSIM-UK publishes no release for a cycle, the previous ``UK_YYYY_NN.sct``
+    is used unchanged and keeps its own name. It is accepted when this cycle's
+    file is absent and exactly one other sector file is present.
+    """
+    if not cycle_dir.is_dir() or (cycle_dir / _sct_basename(cycle)).is_file():
+        return None
+    others = [p for p in cycle_dir.iterdir() if p.is_file() and _SCT_RE.match(p.name)]
+    return others[0] if len(others) == 1 else None
+
+
 def _out_version_name(cycle_value: str) -> str:
     """Return the archived filename for an out.json cycle value."""
     if not _OUT_CYCLE_RE.match(cycle_value):
@@ -266,6 +284,28 @@ def _is_allowed(path: Path, allowed_names: set[str]) -> bool:
     )
 
 
+def _archive_remarks(
+    cycle_dir: Path, cycle: AiracCycle, diagnostic_dir: Path | None
+) -> tuple[list[str], list[str]]:
+    """Return ``(other_warnings, notes)`` for the manifest beyond missing cycle files."""
+    other_warnings: list[str] = []
+    notes: list[str] = []
+    if diagnostic_dir is None:
+        other_warnings.append(
+            "Hub data folder not configured (`hub_data_root`): `rad/`, `bundle/` and "
+            "`nats/` are not archived"
+        )
+    elif not diagnostic_dir.is_dir():
+        other_warnings.append(f"Hub data folder `{diagnostic_dir}` not found: `rad/`, `bundle/` and `nats/` are not archived")
+    carried = _carried_forward_sct(cycle_dir, cycle)
+    if carried is not None:
+        notes.append(
+            f"Sector file `{carried.name}` carried forward: VATSIM-UK published no "
+            f"`{_sct_basename(cycle)}` for this cycle"
+        )
+    return other_warnings, notes
+
+
 def _collect_diagnostic_files(diagnostic_dir: Path | None) -> list[Path]:
     """Collect optional Hub diagnostic artifacts for reproducibility.
 
@@ -314,7 +354,9 @@ def _collect_files(cycle_dir: Path, cycle: AiracCycle) -> tuple[list[Path], list
             "Check workspace_base in config and the cycle ident."
         )
 
-    allowed = set(_ALLOWED_FIXED) | {_sct_basename(cycle)}
+    carried_sct = _carried_forward_sct(cycle_dir, cycle)
+    sct_name = carried_sct.name if carried_sct else _sct_basename(cycle)
+    allowed = set(_ALLOWED_FIXED) | {sct_name}
 
     all_files = sorted(
         p for p in cycle_dir.iterdir()
@@ -323,7 +365,7 @@ def _collect_files(cycle_dir: Path, cycle: AiracCycle) -> tuple[list[Path], list
 
     # Check for expected files and build warnings
     present_names = {p.name for p in all_files}
-    expected = _EXPECTED_FIXED + [_sct_basename(cycle)]
+    expected = _EXPECTED_FIXED + [sct_name]
     warnings = [name for name in expected if name not in present_names]
 
     # Guard against archiving a wrong or empty directory
@@ -354,8 +396,14 @@ def _create_manifest(
     manifest_path: Path,
     *,
     root_path: Path | None = None,
+    other_warnings: list[str] | None = None,
+    notes: list[str] | None = None,
 ) -> None:
-    """Write a manifest.md recording cycle metadata, file list, and checksums."""
+    """Write a manifest.md recording cycle metadata, file list, and checksums.
+
+    ``warnings`` are names of expected files that are missing; ``other_warnings``
+    are free-text warnings; ``notes`` are recorded facts that are not problems.
+    """
     now = datetime.now(tz=timezone.utc)
     user = getpass.getuser()
     dir_name = _archive_dir_name(cycle)
@@ -375,13 +423,20 @@ def _create_manifest(
         "",
     ]
 
-    if warnings:
+    if warnings or other_warnings:
         lines += [
             "## Warnings",
             "",
         ]
         for name in warnings:
             lines.append(f"- `{name}` — **MISSING** from cycle directory")
+        for text in other_warnings or []:
+            lines.append(f"- {text}")
+        lines.append("")
+
+    if notes:
+        lines += ["## Notes", ""]
+        lines += [f"- {text}" for text in notes]
         lines.append("")
 
     lines += [
@@ -533,6 +588,7 @@ def archive_cycle(
             or if ``git add`` fails.
     """
     files, warnings = _collect_files(cycle_dir, cycle)
+    other_warnings, notes = _archive_remarks(cycle_dir, cycle, diagnostic_dir)
     source_tree_files = _collect_source_tree_files(cycle_dir)
     diagnostic_files = _collect_diagnostic_files(diagnostic_dir)
 
@@ -611,7 +667,15 @@ def archive_cycle(
 
     # Write manifest alongside the source files so its checksum is not
     # included in the file table (it can't hash itself).
-    _create_manifest(cycle, manifest_files, warnings, manifest_path, root_path=subdir)
+    _create_manifest(
+        cycle,
+        manifest_files,
+        warnings,
+        manifest_path,
+        root_path=subdir,
+        other_warnings=other_warnings,
+        notes=notes,
+    )
 
     # Stage everything: copied files + preserved out versions + manifest
     all_staged = (
