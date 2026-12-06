@@ -3,7 +3,14 @@
 _Stable operational reference. For project status and outstanding work see the Hub._
 _Hub: `C:\Users\jkino\Documents\GitHub\vFPC-Hub\Documentation\butler\`_
 
-## Current state (as of 2026-03-28)
+## Current state (as of 2026-12-06)
+
+One-cycle-folder changes merged (VFP-471, #9, #10): carried-forward `.sct`
+noted in the manifest, parser sidecars expected, `hub_data_root` warning,
+pristine NATS `Routes.csv` archived. 199 tests pass. Details in
+`session_status_summary.md`; the state below is from 2026-03-28.
+
+## State as of 2026-03-28
 
 **Branch:** `main`
 **Status:** Production-ready — all GitHub issues closed

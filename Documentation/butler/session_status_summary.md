@@ -2,6 +2,24 @@
 
 ---
 
+## Session 2026-12-06 — one cycle folder (VFP-471)
+
+- A carried-forward sector file (this cycle's `UK_*.sct` absent, exactly one
+  other present) is archived under its own name and recorded under a new
+  **Notes** section of `manifest.md`, not as a warning.
+- `egpx_boundary.json` archived; it and `enr44_points.json` are expected files.
+- Missing or unconfigured `hub_data_root` is a manifest warning.
+- `Routes.csv.pristine-nats-export.*.bak` archived (template Step 7 diff on a
+  fresh machine, from 2702 on).
+- README: `workspace_base` = `VFPC_CYCLES_ROOT`, the archive folder is deleted
+  and rebuilt, `_rc<n>` candidates are not archived, `out.json` is promoted
+  in template Step 11.
+- 199 passed, 2 skipped. Real data: scratch 2612 archived into a throwaway
+  repo with no warnings; carried-forward `.sct` case recorded under Notes.
+- Commits: `cf52aa2` (#9), `61291fd` (#10)
+
+(Sessions below are in the original oldest-first order.)
+
 ## Session 1 — 2026-03-11
 
 **Repository created** by extracting the archiver from `airac-data-fetcher`.
