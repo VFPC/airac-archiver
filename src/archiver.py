@@ -144,7 +144,8 @@ _SOURCE_PROVENANCE_RE = re.compile(
     r"airac_manifest\.(?:json|md)|"
     r"fetcher_log_\d+_\d+\.txt|"
     r"in\..*\.json|"
-    r"in\.json\.pre-.*\.bak"
+    r"in\.json\.pre-.*\.bak|"
+    r"Routes\.csv\.pristine-nats-export\..*\.bak"
     r")$",
     re.IGNORECASE,
 )

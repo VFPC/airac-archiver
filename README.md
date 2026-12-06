@@ -4,7 +4,7 @@ Copies prepared AIRAC cycle files into the [airac-data](https://github.com/VFPC/
 
 This tool does **not** build zip archives. It copies an allowlisted set of files into `airac-data`, writes `manifest.md`, renames `out.json` using the parser output `cycle` field, and runs `git add`.
 
-Run this tool after `New-SRDParser` has produced `out.json` in the cycle working directory and after any RAD/evaluator runtime artifacts for the cycle have been assembled in Hub `data/local`.
+Run this tool after the accepted parser candidate (`out.<cycle>_rc<n>.json`, written by `New-SRDParser` into the cycle folder) has been promoted to `out.json` (vFPC-Hub cycle template Step 11), and after any RAD/evaluator runtime artifacts for the cycle have been assembled in Hub `data/local`. Without `out.json` the archive goes out with only a warning.
 
 ---
 
@@ -13,7 +13,7 @@ Run this tool after `New-SRDParser` has produced `out.json` in the cycle working
 | Repository | Purpose |
 |---|---|
 | [airac-data-fetcher](https://github.com/VFPC/airac-data-fetcher) | Prepares the cycle working directory and fetches source files |
-| [New-SRDParser](https://github.com/VFPC/New-SRDParser) | Produces `out.json` from `Routes.csv`, `.sct`, and `in.json` |
+| [New-SRDParser](https://github.com/VFPC/New-SRDParser) | Writes parser candidates `out.<cycle>_rc<n>.json` from `Routes.csv`, `.sct`, and `in.json` |
 | [airac-data](https://github.com/VFPC/airac-data) | Long-term archive of packaged cycle files |
 | **airac-archiver** | This tool — copies flat files into `airac-data` and stages them |
 
@@ -94,6 +94,7 @@ The archiver copies only these cycle files into `airac-data`:
 | `airac_manifest.json`, `airac_manifest.md` | Optional source-folder receipt manifests |
 | `fetcher_log_*.txt` | Optional AIRAC fetcher run log |
 | `in.*.json`, `in.json.pre-*.bak` | Optional reviewed `in.json` patch/audit artifacts |
+| `Routes.csv.pristine-nats-export.*.bak` | Optional untouched NATS `Routes.csv` (cycle template Step 1); the next cycle's `routes_csv_cycle_diff.py --prev-routes` reads it on a machine without this cycle's working folder |
 | `ifpuv_probes_*.txt`, `ifpuv_probes_*.md` | Optional IFPUV probe flight plans and results for the cycle |
 | `discord_announcement*.md` | Optional text of the cycle's Discord announcement |
 

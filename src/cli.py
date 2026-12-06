@@ -14,11 +14,12 @@ The ``archive`` command:
 3. Collects allowlisted files from that directory (see ``archiver.py``).
 4. Copies source-folder files into ``{archive_repo}/vFPC YYNN/`` and, when
    configured, Hub diagnostic artifacts under preserved subdirectories,
-   renaming ``out.json`` to ``out.{ident}.{n}.json``, writes ``manifest.md``.
+   renaming ``out.json`` to ``out.<cycle>.json`` from its ``cycle`` field,
+   writes ``manifest.md``.
 5. Runs ``git add`` to stage all files for review before committing.
 
-Run this command after the SRD Parser has written ``out.json`` into
-the cycle working directory.
+Run this command after the accepted parser candidate (``out.<cycle>_rc<n>.json``)
+has been promoted to ``out.json`` in the cycle folder (cycle template Step 11).
 """
 
 from __future__ import annotations
@@ -97,8 +98,8 @@ def cli() -> None:
 def archive(cycle: str | None) -> None:
     """Collect allowlisted cycle files and stage them in the airac-data repo.
 
-    Requires that the SRD Parser has been run so that out.json is present
-    in the cycle working directory.
+    Requires the promoted out.json in the cycle folder: the accepted parser
+    candidate copied to out.json (cycle template Step 11).
     """
     try:
         cfg = load()
