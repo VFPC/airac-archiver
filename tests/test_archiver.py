@@ -74,6 +74,7 @@ _OPTIONAL_ALLOWED_FILES = [
     "fetcher_log_20260219_090000.txt",
     "in.note516_boundary_fix.20260219-090000.json",
     "in.json.pre-note516-boundary-fix.20260219-090000.bak",
+    "Routes.csv.pristine-nats-export.20260219-090000.bak",
     "Routes.city_pair_cap_edits.20260522-082432.json",
     "Routes.confirmed_rad_denial_curation.20260608-071406.json",
     "Routes.vfp60_eg2444_curation.20260529-163336.md",
